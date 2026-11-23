@@ -20,3 +20,9 @@
 
 2026-10-28
 - 이슈 #5 해결: `dental_core/core/onnx_exporter.py` 최상단 `import torch`를 제거하고 함수 내부 지연 임포트로 일원화하여 경량 환경(PyTorch 미설치 상태)에서의 `dental_core` 패키지 임포트 및 원격 GitHub Actions CI 통과 완료.
+
+2026-11-23
+- 이슈 #6 해결 (`[P0] 파노라마 좌표계·FDI 번호·영상 I/O 공통 계약 고정`):
+  - `dental_core/schemas/panorama_contract.py` 신설: 외부 무거운 의존성 없이 `PanoramaImageMeta`, `ToothAnnotation`, `LesionAnnotation`, `BoneLossAnnotation`, `PanoramaHiTLDocument` 표준 스키마(`dental_core.panorama_hitl.v1`), ISO 3950 FDI 검증기(영구치 32개·유치 20개·과잉치 `19/29/39/49`), 픽셀-정규화 좌표 왕복 변환기, 치아 주축·치근단 앵커 계산기(`compute_tooth_axis_and_apex`) 구현.
+  - `dental_core/io/dicom.py` 확장: 경로 및 인메모리 바이트 입력을 모두 지원하며 DICOM 물리 픽셀 간격(`ImagerPixelSpacing`/`PixelSpacing` -> `pixel_spacing_mm`, `is_calibrated`)과 SHA-256 해시를 추출하는 `load_panorama_normalized` 추가.
+  - `tests/test_panorama_contract.py` 추가: `008 초벌 추론 -> 015 SSOT/HiTL 교정 -> Dental_000 골든 JSON 저장·재로드` 전 과정 왕복 일관성 검증 완료 (`v0.2.0`).

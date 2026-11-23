@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="dental_core",
-    version="0.1.0",
+    version="0.2.0",
     description="Core utilities and common modules for the Dental project.",
     author="Hyunchan An",
     packages=find_packages(),

@@ -1,4 +1,29 @@
-from .io import apply_windowing, strip_phi_tags, load_medical_image
+from .io import (
+    apply_windowing,
+    strip_phi_tags,
+    extract_dicom_pixel_spacing,
+    load_medical_image,
+    load_panorama_normalized,
+)
+from .schemas import (
+    SCHEMA_VERSION,
+    PERMANENT_FDI,
+    DECIDUOUS_FDI,
+    SUPERNUMERARY_FDI,
+    ALL_VALID_FDI,
+    RESTORATION_CATEGORIES,
+    validate_fdi_number,
+    bbox_xyxy_to_norm_xywh,
+    norm_xywh_to_bbox_xyxy,
+    polygon_px_to_norm,
+    polygon_norm_to_px,
+    compute_tooth_axis_and_apex,
+    PanoramaImageMeta,
+    ToothAnnotation,
+    LesionAnnotation,
+    BoneLossAnnotation,
+    PanoramaHiTLDocument,
+)
 from .utils import (
     apply_clahe,
     calculate_iou,
@@ -11,13 +36,32 @@ from .utils import (
 )
 from .core import export_yolov8_to_onnx, export_classifier_to_onnx, ONNXManager
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "__version__",
+    "SCHEMA_VERSION",
+    "PERMANENT_FDI",
+    "DECIDUOUS_FDI",
+    "SUPERNUMERARY_FDI",
+    "ALL_VALID_FDI",
+    "RESTORATION_CATEGORIES",
+    "validate_fdi_number",
+    "bbox_xyxy_to_norm_xywh",
+    "norm_xywh_to_bbox_xyxy",
+    "polygon_px_to_norm",
+    "polygon_norm_to_px",
+    "compute_tooth_axis_and_apex",
+    "PanoramaImageMeta",
+    "ToothAnnotation",
+    "LesionAnnotation",
+    "BoneLossAnnotation",
+    "PanoramaHiTLDocument",
     "apply_windowing",
     "strip_phi_tags",
+    "extract_dicom_pixel_spacing",
     "load_medical_image",
+    "load_panorama_normalized",
     "apply_clahe",
     "calculate_iou",
     "map_lesions_to_fdi",

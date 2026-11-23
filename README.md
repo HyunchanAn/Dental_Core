@@ -1,4 +1,4 @@
-![Status](https://img.shields.io/badge/Status-v0.1.0%20Release-brightgreen "Status") ![Python](https://img.shields.io/badge/Python-3.9%2B-blue "Python") ![Backend](https://img.shields.io/badge/Backend-DICOM%20%2F%20ONNX%20Runtime-blue "Backend") ![License](https://img.shields.io/badge/License-MIT-green "License") ![CI/CD Pipeline](https://img.shields.io/badge/CI%2FCD%20Pipeline-passing-brightgreen?logo=github "CI/CD Pipeline")
+![Status](https://img.shields.io/badge/Status-v0.2.0%20Release-brightgreen "Status") ![Python](https://img.shields.io/badge/Python-3.9%2B-blue "Python") ![Backend](https://img.shields.io/badge/Backend-DICOM%20%2F%20ONNX%20Runtime-blue "Backend") ![License](https://img.shields.io/badge/License-MIT-green "License") ![CI/CD Pipeline](https://img.shields.io/badge/CI%2FCD%20Pipeline-passing-brightgreen?logo=github "CI/CD Pipeline")
 
 # Dental_Core: Shared Medical Imaging, Geometry & ONNX Runtime Library (치과 AI 공통 코어 유틸리티)
 
@@ -14,6 +14,10 @@
   - `apply_windowing(image, window_center, window_width)`: 16-bit 또는 실수형 의료 영상을 지정된 Window Center / Width 기준으로 8-bit(`uint8`) 배열로 변환합니다.
   - `strip_phi_tags(dicom_dataset)`: DICOM 데이터셋 또는 메타데이터 사전에서 환자 식별 정보(PHI) 태그를 익명화(`ANONYMIZED`)하고 사설 태그를 제거합니다.
   - `load_medical_image(path, window_center=None, window_width=None, anonymize=True)`: `.dcm`/`.dicom`(`pydicom` 연동) 및 일반 8/16-bit 방사선 이미지를 로드하여 정규화된 8-bit 배열을 반환합니다.
+  - `load_panorama_normalized(source, filename=None, window_center=None, window_width=None, anonymize=True)`: 파일 경로 또는 바이트 스트림에서 파노라마 영상을 3채널 8-bit(`BGR`)로 정규화하고 해상도·SHA-256·DICOM 물리 픽셀 간격(`pixel_spacing_mm`, `is_calibrated`)을 담은 `PanoramaImageMeta`를 반환합니다.
+- `dental_core.schemas.panorama_contract`
+  - `PanoramaHiTLDocument`, `ToothAnnotation`, `LesionAnnotation`, `BoneLossAnnotation`, `PanoramaImageMeta`: `Dental_008`(초벌 추론) -> `Dental_015`(Canvas 2D 오버레이 및 HiTL 교정) -> `Dental_000`(골든 JSON 저장소) 간 픽셀/정규화 좌표 변환 및 FDI 번호(영구치 `11~48`, 유치 `51~85`, 과잉치 `19/29/39/49`) 검증을 담당하는 표준 데이터 계약 모듈입니다.
+  - `compute_tooth_axis_and_apex(fdi, bbox_xyxy, polygon_px=None)`: 상하악 방향성이 반영된 치아 주축 단위벡터·경사각·치근단(Apex) 및 치관 중심 좌표를 산출합니다.
 - `dental_core.utils.image`
   - `apply_clahe(image, clip_limit=2.0, tile_grid_size=(8, 8))`: 그레이스케일 및 컬러(LAB L-채널) 방사선 영상에 CLAHE 대비 향상 필터를 적용합니다.
 - `dental_core.utils.geometry`
