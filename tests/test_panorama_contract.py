@@ -210,3 +210,61 @@ def test_hitl_roundtrip_008_to_015_to_000_golden(tmp_path):
     assert reloaded.lesions[1].rct_associated is True
     assert reloaded.bone_loss[0].mm_calibrated is True
     assert reloaded.missing_fdi == [46]
+
+
+def test_hitl_roundtrip_preserves_extended_fields_and_geometry_confidence(tmp_path):
+    from dental_core.utils.geometry import map_lesions_to_fdi
+
+    meta = PanoramaImageMeta(filename="ext.png", width=1000, height=500, sha256_hash="b" * 64)
+    doc = PanoramaHiTLDocument(
+        image_meta=meta,
+        lesions=[
+            LesionAnnotation(
+                category="periapical",
+                label="Periapical Lesion",
+                bbox_xyxy=[100.0, 200.0, 150.0, 250.0],
+                fdi=36,
+                confidence=0.81,
+                rct_associated=True,
+                lesion_subtype="Radiolucent_Apex",
+                isolated_anatomical_suspicion=False,
+            ),
+            LesionAnnotation(
+                category="restoration",
+                label="Endodontic (RCT)",
+                bbox_xyxy=[110.0, 150.0, 160.0, 220.0],
+                fdi=36,
+                confidence=0.92,
+                rct_associated=True,
+                raw_class="Root_Canal_Filling",
+            ),
+        ],
+        impacted_teeth=[{"fdi": 38, "classification": "Mesioangular", "eruption_status": "Partially Erupted"}],
+    )
+    ssot = doc.to_ssot_findings()
+    assert ssot["periapicalLesions"][0]["lesionSubtype"] == "Radiolucent_Apex"
+    assert ssot["periapicalLesions"][0]["isolatedAnatomicalSuspicion"] is False
+    assert ssot["restorations"][0]["rctAssociated"] is True
+    assert ssot["restorations"][0]["rawClass"] == "Root_Canal_Filling"
+    assert ssot["impactedTeeth"][0]["fdi"] == 38
+
+    rebuilt = PanoramaHiTLDocument.from_ssot_report(
+        {"reportId": doc.document_id, "imageMetadata": meta.to_dict(), "findings": ssot}
+    )
+    saved = tmp_path / "ext.json"
+    rebuilt.save_json(saved)
+    loaded = PanoramaHiTLDocument.load_json(saved)
+    assert loaded.impacted_teeth == doc.impacted_teeth
+    assert loaded.lesions[0].lesion_subtype == "Radiolucent_Apex"
+    assert loaded.lesions[0].isolated_anatomical_suspicion is False
+    assert loaded.lesions[1].rct_associated is True
+    assert loaded.lesions[1].raw_class == "Root_Canal_Filling"
+
+    assert map_lesions_to_fdi({}, {}) == []
+    mapped = map_lesions_to_fdi(
+        {"boxes": [[10, 10, 50, 50]], "labels": ["Caries"], "scores": [0.77]},
+        {"boxes": [[0, 0, 100, 100]], "fdi_labels": [36]},
+    )
+    assert mapped[0]["fdi"] == 36
+    assert mapped[0]["confidence"] == pytest.approx(0.77)
+

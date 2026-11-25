@@ -321,6 +321,9 @@ class LesionAnnotation:
     confidence: float = 1.0
     clinical_status: str = "DEFINITE"
     rct_associated: Optional[bool] = None
+    lesion_subtype: Optional[str] = None
+    isolated_anatomical_suspicion: Optional[bool] = None
+    raw_class: Optional[str] = None
     clinician_corrected: bool = False
     instance_id: str = field(default_factory=lambda: f"lesion-{uuid.uuid4().hex[:8]}")
 
@@ -342,6 +345,9 @@ class LesionAnnotation:
             "confidence": round(float(self.confidence), 4),
             "clinical_status": self.clinical_status,
             "rct_associated": self.rct_associated,
+            "lesion_subtype": self.lesion_subtype,
+            "isolated_anatomical_suspicion": self.isolated_anatomical_suspicion,
+            "raw_class": self.raw_class,
             "clinician_corrected": bool(self.clinician_corrected),
         }
 
@@ -356,6 +362,9 @@ class LesionAnnotation:
             confidence=float(data.get("confidence", 1.0)),
             clinical_status=str(data.get("clinical_status", "DEFINITE")),
             rct_associated=data.get("rct_associated"),
+            lesion_subtype=data.get("lesion_subtype"),
+            isolated_anatomical_suspicion=data.get("isolated_anatomical_suspicion"),
+            raw_class=data.get("raw_class"),
             clinician_corrected=bool(data.get("clinician_corrected", False)),
         )
         obj.validate()
@@ -410,6 +419,7 @@ class PanoramaHiTLDocument:
     lesions: List[LesionAnnotation] = field(default_factory=list)
     bone_loss: List[BoneLossAnnotation] = field(default_factory=list)
     missing_fdi: List[int] = field(default_factory=list)
+    impacted_teeth: List[Dict[str, Any]] = field(default_factory=list)
     hitl_status: str = "seed"  # "seed" | "in_review" | "verified_golden"
     annotator: Optional[str] = None
     source_model: str = "Dental_008"
@@ -440,6 +450,7 @@ class PanoramaHiTLDocument:
             "lesions": [l.to_dict() for l in self.lesions],
             "bone_loss": [b.to_dict() for b in self.bone_loss],
             "missing_fdi": [int(m) for m in self.missing_fdi],
+            "impacted_teeth": list(self.impacted_teeth),
         }
 
     def to_json(self, indent: int = 2) -> str:
@@ -467,6 +478,7 @@ class PanoramaHiTLDocument:
             lesions=[LesionAnnotation.from_dict(l) for l in data.get("lesions", [])],
             bone_loss=[BoneLossAnnotation.from_dict(b) for b in data.get("bone_loss", [])],
             missing_fdi=[int(m) for m in data.get("missing_fdi", [])],
+            impacted_teeth=list(data.get("impacted_teeth", []) or []),
         )
         doc.validate()
         return doc
@@ -536,6 +548,8 @@ class PanoramaHiTLDocument:
                         "toothNumber": l.fdi,
                         "clinicalStatus": l.clinical_status,
                         "rctAssociated": l.rct_associated,
+                        "lesionSubtype": l.lesion_subtype,
+                        "isolatedAnatomicalSuspicion": l.isolated_anatomical_suspicion,
                         "clinicianCorrected": l.clinician_corrected,
                     }
                 )
@@ -550,6 +564,8 @@ class PanoramaHiTLDocument:
                         "y": nb["y"],
                         "w": nb["w"],
                         "h": nb["h"],
+                        "rctAssociated": l.rct_associated,
+                        "rawClass": l.raw_class,
                         "clinicianCorrected": l.clinician_corrected,
                     }
                 )
@@ -575,6 +591,7 @@ class PanoramaHiTLDocument:
             "periapicalLesions": periapical_out,
             "restorations": restorations_out,
             "boneLoss": bone_loss_out,
+            "impactedTeeth": list(self.impacted_teeth),
             "missingTeeth": {
                 "verified_missing": list(self.missing_fdi),
                 "uncertain_missing": [],
@@ -637,29 +654,39 @@ class PanoramaHiTLDocument:
 
         lesions: List[LesionAnnotation] = []
         for c in findings.get("caries", []) or []:
+            c_conf = float(c.get("confidence", 1.0))
             lesions.append(
                 LesionAnnotation(
                     instance_id=str(c.get("instanceId") or f"lesion-{uuid.uuid4().hex[:8]}"),
                     category="caries",
-                    label=str(c.get("label", "Dental Caries")),
+                    label=str(c.get("label") or "Caries"),
                     bbox_xyxy=norm_xywh_to_bbox_xyxy(c, w, h),
                     fdi=int(c["toothNumber"]) if c.get("toothNumber") is not None else None,
-                    confidence=float(c.get("confidence", 1.0)),
-                    clinical_status=str(c.get("clinicalStatus", "DEFINITE")),
+                    confidence=c_conf,
+                    clinical_status=str(
+                        c.get("clinicalStatus")
+                        or ("DEFINITE" if c_conf >= 0.45 else "REVIEW_REQUIRED")
+                    ),
                     clinician_corrected=bool(c.get("clinicianCorrected", False)),
                 )
             )
         for p in findings.get("periapicalLesions", []) or []:
+            p_conf = float(p.get("confidence", 1.0))
             lesions.append(
                 LesionAnnotation(
                     instance_id=str(p.get("instanceId") or f"lesion-{uuid.uuid4().hex[:8]}"),
                     category="periapical",
-                    label=str(p.get("label", "Periapical Lesion")),
+                    label=str(p.get("label") or "Periapical Lesion"),
                     bbox_xyxy=norm_xywh_to_bbox_xyxy(p, w, h),
                     fdi=int(p["toothNumber"]) if p.get("toothNumber") is not None else None,
-                    confidence=float(p.get("confidence", 1.0)),
-                    clinical_status=str(p.get("clinicalStatus", "DEFINITE")),
+                    confidence=p_conf,
+                    clinical_status=str(
+                        p.get("clinicalStatus")
+                        or ("DEFINITE" if p_conf >= 0.50 else "REVIEW_REQUIRED")
+                    ),
                     rct_associated=p.get("rctAssociated"),
+                    lesion_subtype=p.get("lesionSubtype"),
+                    isolated_anatomical_suspicion=p.get("isolatedAnatomicalSuspicion"),
                     clinician_corrected=bool(p.get("clinicianCorrected", False)),
                 )
             )
@@ -668,10 +695,12 @@ class PanoramaHiTLDocument:
                 LesionAnnotation(
                     instance_id=str(r.get("instanceId") or f"lesion-{uuid.uuid4().hex[:8]}"),
                     category="restoration",
-                    label=str(r.get("type", "Restoration")),
+                    label=str(r.get("type") or "Restoration"),
                     bbox_xyxy=norm_xywh_to_bbox_xyxy(r, w, h),
                     fdi=int(r["toothNumber"]) if r.get("toothNumber") is not None else None,
                     confidence=float(r.get("confidence", 1.0)),
+                    rct_associated=r.get("rctAssociated"),
+                    raw_class=r.get("rawClass"),
                     clinician_corrected=bool(r.get("clinicianCorrected", False)),
                 )
             )
@@ -696,6 +725,7 @@ class PanoramaHiTLDocument:
             int(m)
             for m in (findings.get("missingTeeth", {}) or {}).get("verified_missing", [])
         ]
+        impacted_teeth = list(findings.get("impactedTeeth", []) or [])
 
         return cls(
             image_meta=image_meta,
@@ -703,6 +733,7 @@ class PanoramaHiTLDocument:
             lesions=lesions,
             bone_loss=bone_loss,
             missing_fdi=missing_fdi,
+            impacted_teeth=impacted_teeth,
             hitl_status=hitl_status,
             annotator=annotator,
             document_id=str(ssot_report.get("reportId") or f"HITL-{uuid.uuid4().hex[:12].upper()}"),

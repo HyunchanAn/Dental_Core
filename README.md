@@ -41,7 +41,7 @@
 
 ## 벤치마크 및 검증 성능
 
-- `tests/test_dental_core.py`: 16-bit DICOM 윈도잉, PHI 태그 익명화, CLAHE 전처리, IoU 및 FDI 병소 매핑, 표준 로거, 디바이스/ONNX 프로바이더 감지, `ONNXManager` LRU 세션 스와핑 단위 테스트 10건 전원 통과(`10 passed`) 및 GitHub Actions CI 자동 검증 연동 완료.
+- `tests/test_dental_core.py` (10건) 및 `tests/test_panorama_contract.py` (6건): 16-bit DICOM 윈도잉, PHI 태그 익명화, CLAHE 전처리, IoU 및 FDI 병소 매핑(`confidence` 포함), `PanoramaHiTLDocument` 라운드트립 필드 보존, 표준 로거, 디바이스/ONNX 프로바이더 감지, `ONNXManager` LRU 세션 스와핑 단위 테스트 총 16건 전원 통과(`16 passed`) 및 GitHub Actions CI 자동 검증 연동 완료.
 
 ---
 
@@ -60,7 +60,7 @@
 pip install -e .
 
 # 또는 소비 레포지토리에서 릴리스 태그 고정 설치
-pip install git+https://github.com/HyunchanAn/Dental_Core.git@v0.1.0
+pip install git+https://github.com/HyunchanAn/Dental_Core.git@v0.2.0
 ```
 
 ### 2. 단위 테스트 실행
