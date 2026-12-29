@@ -28,6 +28,27 @@ SUPERNUMERARY_FDI: Set[int] = {19, 29, 39, 49}
 
 ALL_VALID_FDI: Set[int] = PERMANENT_FDI | DECIDUOUS_FDI | SUPERNUMERARY_FDI
 
+DENTITION_CLASS_NAMES: Tuple[str, ...] = (
+    "permanent_erupted",
+    "deciduous",
+    "tooth_germ",
+)
+
+DENTITION_CLASS_TO_ID: Dict[str, int] = {
+    "permanent_erupted": 0,
+    "deciduous": 1,
+    "tooth_germ": 2,
+}
+
+PERMANENT_TO_DECIDUOUS_FDI: Dict[int, int] = {
+    11: 51, 12: 52, 13: 53, 14: 54, 15: 55,
+    21: 61, 22: 62, 23: 63, 24: 64, 25: 65,
+    31: 71, 32: 72, 33: 73, 34: 74, 35: 75,
+    41: 81, 42: 82, 43: 83, 44: 84, 45: 85,
+}
+
+DECIDUOUS_TO_PERMANENT_FDI: Dict[int, int] = {v: k for k, v in PERMANENT_TO_DECIDUOUS_FDI.items()}
+
 RESTORATION_CATEGORIES: Tuple[str, ...] = (
     "Inlay/Onlay",
     "Crown/Bridge",
@@ -262,11 +283,16 @@ class ToothAnnotation:
     restoration_tags: List[str] = field(default_factory=list)
     clinician_corrected: bool = False
     original_fdi: Optional[int] = None
+    tooth_class: str = "permanent_erupted"
+    tooth_class_id: int = 0
+    is_tooth_germ: bool = False
     instance_id: str = field(default_factory=lambda: f"tooth-{uuid.uuid4().hex[:8]}")
 
     def validate(self, allow_unknown_fdi: bool = True) -> None:
         if not validate_fdi_number(self.fdi, allow_unknown=allow_unknown_fdi):
             raise ValueError(f"Invalid FDI tooth number: {self.fdi}")
+        if self.tooth_class not in DENTITION_CLASS_TO_ID:
+            raise ValueError(f"Unsupported tooth_class: {self.tooth_class}")
         if len(self.bbox_xyxy) != 4:
             raise ValueError(f"bbox_xyxy must have 4 coordinates, got {self.bbox_xyxy}")
         x1, y1, x2, y2 = map(float, self.bbox_xyxy)
@@ -280,6 +306,10 @@ class ToothAnnotation:
         return [[x1, y1], [x2, y1], [x2, y2], [x1, y2]]
 
     def to_dict(self) -> Dict[str, Any]:
+        cls_name = self.tooth_class if self.tooth_class in DENTITION_CLASS_TO_ID else "permanent_erupted"
+        if int(self.fdi) in DECIDUOUS_FDI and cls_name == "permanent_erupted":
+            cls_name = "deciduous"
+        cls_id = DENTITION_CLASS_TO_ID[cls_name]
         return {
             "instance_id": self.instance_id,
             "fdi": int(self.fdi),
@@ -288,6 +318,9 @@ class ToothAnnotation:
             "confidence": round(float(self.confidence), 4),
             "uncertain": bool(self.uncertain),
             "is_supernumerary": bool(self.is_supernumerary or int(self.fdi) in SUPERNUMERARY_FDI),
+            "tooth_class": cls_name,
+            "tooth_class_id": cls_id,
+            "is_tooth_germ": bool(self.is_tooth_germ or cls_name == "tooth_germ"),
             "restoration_tags": list(dict.fromkeys(self.restoration_tags)),
             "clinician_corrected": bool(self.clinician_corrected),
             "original_fdi": int(self.original_fdi) if self.original_fdi is not None else None,
@@ -296,6 +329,18 @@ class ToothAnnotation:
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "ToothAnnotation":
         fdi = int(data.get("fdi", 0))
+        default_cls = "deciduous" if fdi in DECIDUOUS_FDI else "permanent_erupted"
+        raw_cls = data.get("tooth_class")
+        raw_cls_id = data.get("tooth_class_id")
+        if raw_cls in DENTITION_CLASS_TO_ID:
+            tooth_class = str(raw_cls)
+        elif raw_cls_id is not None and 0 <= int(raw_cls_id) < len(DENTITION_CLASS_NAMES):
+            tooth_class = DENTITION_CLASS_NAMES[int(raw_cls_id)]
+        elif data.get("is_tooth_germ"):
+            tooth_class = "tooth_germ"
+        else:
+            tooth_class = default_cls
+        tooth_class_id = DENTITION_CLASS_TO_ID[tooth_class]
         obj = cls(
             instance_id=str(data.get("instance_id") or f"tooth-{uuid.uuid4().hex[:8]}"),
             fdi=fdi,
@@ -307,6 +352,9 @@ class ToothAnnotation:
             restoration_tags=list(data.get("restoration_tags", [])),
             clinician_corrected=bool(data.get("clinician_corrected", False)),
             original_fdi=int(data["original_fdi"]) if data.get("original_fdi") is not None else None,
+            tooth_class=tooth_class,
+            tooth_class_id=tooth_class_id,
+            is_tooth_germ=bool(data.get("is_tooth_germ", tooth_class == "tooth_germ")),
         )
         obj.validate(allow_unknown_fdi=True)
         return obj
